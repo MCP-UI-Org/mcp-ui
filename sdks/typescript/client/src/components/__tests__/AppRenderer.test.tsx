@@ -52,7 +52,10 @@ vi.mock('@modelcontextprotocol/ext-apps/app-bridge', () => {
         onreadresource: undefined,
         onlistprompts: undefined,
         fallbackRequestHandler: undefined,
-        setHostContext: vi.fn(),
+        setHostContext: vi.fn(function (this: Partial<AppBridge>, hostContext) {
+          return this.sendHostContextChange?.(hostContext as never);
+        }),
+        sendHostContextChange: vi.fn().mockRejectedValue(new Error('Not connected')),
         sendToolInputPartial: vi.fn(),
         sendToolCancelled: vi.fn(),
         sendToolListChanged: vi.fn(),
@@ -261,6 +264,9 @@ describe('<AppRenderer />', () => {
       await waitFor(() => {
         expect(mockBridgeInstance?.setHostContext).toHaveBeenCalledWith(hostContext);
       });
+
+      const setHostContext = mockBridgeInstance?.setHostContext as ReturnType<typeof vi.fn>;
+      await expect(setHostContext.mock.results.at(-1)?.value).resolves.toBeUndefined();
     });
 
     it('should update hostContext when prop changes', async () => {

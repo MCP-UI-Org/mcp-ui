@@ -363,6 +363,26 @@ export const AppRenderer = forwardRef<AppRendererHandle, AppRendererProps>((prop
           finalHostCapabilities,
         );
 
+        // AppBridge.setHostContext() forwards through sendHostContextChange()
+        // without handling its promise. A teardown can close the transport
+        // between those calls, so catch that benign rejection at the boundary.
+        const sendHostContextChange = bridge.sendHostContextChange.bind(bridge);
+        bridge.sendHostContextChange = (params) => {
+          try {
+            const result = sendHostContextChange(params);
+            if (result !== undefined) {
+              return result.catch((err: unknown) => {
+                if (err instanceof Error && err.message === 'Not connected') return;
+                onErrorRef.current?.(err instanceof Error ? err : new Error(String(err)));
+              });
+            }
+            return result;
+          } catch (err) {
+            if (err instanceof Error && err.message === 'Not connected') return;
+            onErrorRef.current?.(err instanceof Error ? err : new Error(String(err)));
+          }
+        };
+
         currentBridge = bridge;
 
         // Register message handler
